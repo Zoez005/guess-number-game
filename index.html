@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>猜數字遊戲</title>
+  <style>
+    :root {
+      --ink: #183153;
+      --cream: #fffaf0;
+      --yellow: #ffcf70;
+      --orange: #f59e58;
+      --pink: #ec7690;
+      --mint: #82c9ba;
+      --line: #183153;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      min-height: 100vh;
+      min-height: 100dvh;
+      margin: 0;
+      display: grid;
+      place-items: center;
+      padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+      color: var(--ink);
+      font-family: "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+      background:
+        radial-gradient(circle at 12% 18%, rgba(255, 207, 112, 0.5) 0 8%, transparent 8.5%),
+        radial-gradient(circle at 88% 82%, rgba(130, 201, 186, 0.45) 0 11%, transparent 11.5%),
+        var(--cream);
+    }
+
+    .game {
+      width: min(560px, 100%);
+      padding: 34px;
+      text-align: center;
+      background: rgba(255, 255, 255, 0.92);
+      border: 3px solid var(--line);
+      border-radius: 24px;
+      box-shadow: 10px 10px 0 var(--yellow);
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: clamp(32px, 8vw, 48px);
+      line-height: 1.1;
+    }
+
+    .subtitle {
+      margin: 0 0 24px;
+      color: #62738a;
+      font-weight: 700;
+    }
+
+    .range {
+      display: inline-block;
+      margin-bottom: 22px;
+      padding: 8px 16px;
+      border: 2px solid var(--line);
+      border-radius: 999px;
+      background: var(--yellow);
+      font-weight: 900;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 10px;
+    }
+
+    input {
+      min-width: 0;
+      flex: 1;
+      height: 58px;
+      padding: 0 18px;
+      color: var(--ink);
+      font-size: 22px;
+      font-weight: 800;
+      text-align: center;
+      border: 3px solid var(--line);
+      border-radius: 14px;
+      outline: none;
+    }
+
+    input:focus {
+      box-shadow: 0 0 0 5px rgba(130, 201, 186, 0.35);
+    }
+
+    button {
+      height: 58px;
+      padding: 0 22px;
+      color: white;
+      font-size: 17px;
+      font-weight: 900;
+      font-family: inherit;
+      border: 3px solid var(--line);
+      border-radius: 14px;
+      background: var(--pink);
+      cursor: pointer;
+      box-shadow: 4px 4px 0 var(--line);
+      transition: transform 0.08s, box-shadow 0.08s;
+      touch-action: manipulation;
+    }
+
+    button:hover {
+      background: #df647f;
+    }
+
+    button:active {
+      transform: translate(3px, 3px);
+      box-shadow: 1px 1px 0 var(--line);
+    }
+
+    #hint {
+      min-height: 64px;
+      margin: 22px 0 8px;
+      display: grid;
+      place-items: center;
+      padding: 12px;
+      font-size: 20px;
+      font-weight: 900;
+      border-radius: 14px;
+      background: #edf8f5;
+    }
+
+    #hint.high {
+      background: #ffe9ee;
+    }
+
+    #hint.low {
+      background: #fff3d6;
+    }
+
+    #hint.win {
+      background: #dff4da;
+    }
+
+    .stats {
+      min-height: 24px;
+      color: #62738a;
+      font-weight: 800;
+    }
+
+    #restart {
+      display: none;
+      width: 100%;
+      margin-top: 16px;
+      background: var(--mint);
+    }
+
+    @media (max-width: 460px) {
+      body {
+        padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      }
+
+      .game {
+        padding: 24px 18px;
+        box-shadow: 7px 7px 0 var(--yellow);
+      }
+
+      .input-row {
+        flex-direction: column;
+      }
+
+      button {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="game" aria-label="猜數字遊戲">
+    <h1>猜數字！</h1>
+    <p class="subtitle">我心裡想了一個數字，看看你能猜中嗎？</p>
+    <div class="range">範圍：1 ～ 100</div>
+
+    <div class="input-row">
+      <input id="guess" type="number" min="1" max="100" step="1" inputmode="numeric" enterkeyhint="go" autocomplete="off" placeholder="輸入數字" aria-label="猜測的數字">
+      <button id="submit" type="button">送出猜測</button>
+    </div>
+
+    <div id="hint" aria-live="polite">準備好了，開始猜吧！</div>
+    <div class="stats" id="stats">目前嘗試：0 次</div>
+    <button id="restart" type="button">再玩一次</button>
+  </main>
+
+  <script>
+    const guessInput = document.getElementById("guess");
+    const submitButton = document.getElementById("submit");
+    const restartButton = document.getElementById("restart");
+    const hint = document.getElementById("hint");
+    const stats = document.getElementById("stats");
+
+    let answer;
+    let attempts;
+    let finished;
+
+    function startGame(focusInput = false) {
+      answer = Math.floor(Math.random() * 100) + 1;
+      attempts = 0;
+      finished = false;
+      guessInput.value = "";
+      guessInput.disabled = false;
+      submitButton.disabled = false;
+      restartButton.style.display = "none";
+      hint.className = "";
+      hint.textContent = "準備好了，開始猜吧！";
+      stats.textContent = "目前嘗試：0 次";
+      if (focusInput) guessInput.focus();
+    }
+
+    function makeGuess() {
+      if (finished) return;
+
+      const guess = Number(guessInput.value);
+
+      if (!Number.isInteger(guess) || guess < 1 || guess > 100) {
+        hint.className = "";
+        hint.textContent = "請輸入 1 到 100 的整數！";
+        guessInput.select();
+        return;
+      }
+
+      attempts++;
+      stats.textContent = `目前嘗試：${attempts} 次`;
+
+      if (guess === answer) {
+        hint.className = "win";
+        hint.textContent = `🎉 猜對了！答案就是 ${answer}`;
+        finished = true;
+        guessInput.disabled = true;
+        submitButton.disabled = true;
+        restartButton.style.display = "block";
+        return;
+      }
+
+      if (guess > answer) {
+        hint.className = "high";
+        hint.textContent = "太大了，再試試看！";
+      } else {
+        hint.className = "low";
+        hint.textContent = "太小了，再試試看！";
+      }
+
+      guessInput.select();
+    }
+
+    submitButton.addEventListener("click", makeGuess);
+    restartButton.addEventListener("click", () => startGame(true));
+    guessInput.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") makeGuess();
+    });
+
+    startGame();
+  </script>
+</body>
+</html>
